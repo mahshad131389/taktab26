@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>بازی توپ ساده</title>
+  <style>
+    body { margin: 0; background: #0f172a; display: grid; place-items: center; height: 100vh; }
+    canvas { background: #111827; display: block; border-radius: 10px; box-shadow: 0 0 20px #000; }
+    #hud { position: absolute; top: 10px; color: #fff; font-family: sans-serif; font-size: 18px; }
+  </style>
+</head>
+<body>
+  <div id="hud">امتیاز: <span id="score">0</span> | جان: <span id="lives">3</span></div>
+  <canvas id="game" width="800" height="600"></canvas>
+  <script>
+    const cvs = document.getElementById('game');
+    const ctx = cvs.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const livesEl = document.getElementById('lives');
+
+    const pad = { x: 350, y: 570, w: 100, h: 14, speed: 12 };
+    const ball = { x: 400, y: 300, r: 8, vx: 4, vy: -4 };
+
+    let score = 0;
+    let lives = 3;
+
+    const bricks = [];
+    const rows = 6, cols = 10;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        bricks.push({ x: 50 + c*70, y: 50 + r*25, w: 60, h: 20, alive: true });
+      }
+    }
+
+    function draw() {
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(0, 0, cvs.width, cvs.height);
+
+      // paddle
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(pad.x, pad.y, pad.w, pad.h);
+
+      // ball
+      ctx.fillStyle = '#a78bfa';
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2);
+      ctx.fill();
+
+      // bricks
+      for (const b of bricks) {
+        if (b.alive) {
+          ctx.fillStyle = '#34d399';
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+        }
+      }
+    }
+
+    function update() {
+      ball.x += ball.vx;
+      ball.y += ball.vy;
+
+      // walls
+      if (ball.x < ball.r || ball.x > cvs.width - ball.r) ball.vx *= -1;
+      if (ball.y < ball.r) ball.vy *= -1;
+
+      // paddle collision
+      if (ball.y + ball.r > pad.y && ball.x > pad.x && ball.x < pad.x + pad.w) {
+        ball.vy *= -1;
+      }
+
+      // brick collision
+      for (const b of bricks) {
+        if (b.alive && ball.x > b.x && ball.x < b.x+b.w && ball.y-ball.r < b.y+b.h && ball.y+ball.r > b.y) {
+          b.alive = false;
+          ball.vy *= -1;
+          score += 10;
+          scoreEl.textContent = score;
+        }
+      }
+
+      // bottom (lose life)
+      if (ball.y > cvs.height) {
+        lives--;
+        livesEl.textContent = lives;
+        if (lives <= 0) {
+          alert("بازی تمام شد! امتیاز: " + score);
+          document.location.reload();
+        } else {
+          ball.x = 400; ball.y = 300; ball.vx = 4; ball.vy = -4;
+          pad.x = 350;
+        }
+      }
+    }
+
+    function loop() {
+      update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    const keys = { left: false, right: false };
+    document.addEventListener('keydown', (e)=>{
+      if (e.key === 'ArrowLeft') keys.left = true;
+      if (e.key === 'ArrowRight') keys.right = true;
+    });
+    document.addEventListener('keyup', (e)=>{
+      if (e.key === 'ArrowLeft') keys.left = false;
+      if (e.key === 'ArrowRight') keys.right = false;
+    });
+
+    function movePad() {
+      if (keys.left) pad.x -= pad.speed;
+      if (keys.right) pad.x += pad.speed;
+      if (pad.x < 0) pad.x = 0;
+      if (pad.x + pad.w > cvs.width) pad.x = cvs.width - pad.w;
+    }
+
+    function gameLoop() {
+      movePad();
+      loop();
+    }
+
+    gameLoop();
+  </script>
+</body>
+</html>
+
+

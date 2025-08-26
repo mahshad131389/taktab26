@@ -1,0 +1,136 @@
+<html>
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+    <style>
+      body { margin: 0; overflow: hidden; }
+      #gameCanvas {
+        display: none; /* مخفی می‌کنیم، فقط به عنوان تکسچر استفاده میشه */
+      }
+    </style>
+  </head>
+  <body>
+    <a-scene mindar-image="imageTargetSrc: cow2.mind;" 
+             vr-mode-ui="enabled: false" 
+             device-orientation-permission-ui="enabled: false">
+      <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+      <a-entity mindar-image-target="targetIndex: 0">
+        <!-- این plane بازی رو نمایش میده -->
+        <a-plane id="gamePlane" position="0 0 0" height="0.552" width="1" rotation="0 0 0"></a-plane>
+      </a-entity>
+    </a-scene>
+
+    <!-- Canvas بازی (مخفی) -->
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+    <script>
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      // paddle و توپ و آجرا
+      const pad = { x: 350, y: 570, w: 100, h: 14, speed: 12 };
+      const ball = { x: 400, y: 300, r: 8, vx: 4, vy: -4 };
+      const bricks = [];
+      const rows = 6, cols = 10;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          bricks.push({ x: 50 + c*70, y: 50 + r*25, w: 60, h: 20, alive: true });
+        }
+      }
+
+      function draw() {
+        ctx.fillStyle = "#111827";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // paddle
+        ctx.fillStyle = "#22d3ee";
+        ctx.fillRect(pad.x, pad.y, pad.w, pad.h);
+
+        // ball
+        ctx.fillStyle = "#a78bfa";
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2);
+        ctx.fill();
+
+        // bricks
+        for (const b of bricks) {
+          if (b.alive) {
+            ctx.fillStyle = "#34d399";
+            ctx.fillRect(b.x, b.y, b.w, b.h);
+          }
+        }
+      }
+
+      function update() {
+        ball.x += ball.vx;
+        ball.y += ball.vy;
+
+        if (ball.x < ball.r || ball.x > canvas.width - ball.r) ball.vx *= -1;
+        if (ball.y < ball.r) ball.vy *= -1;
+
+        if (ball.y + ball.r > pad.y && ball.x > pad.x && ball.x < pad.x + pad.w) {
+          ball.vy *= -1;
+        }
+
+        for (const b of bricks) {
+          if (b.alive && ball.x > b.x && ball.x < b.x+b.w && ball.y-ball.r < b.y+b.h && ball.y+ball.r > b.y) {
+            b.alive = false;
+            ball.vy *= -1;
+          }
+        }
+
+        if (ball.y > canvas.height) {
+          ball.x = 400; ball.y = 300; ball.vx = 4; ball.vy = -4;
+        }
+      }
+
+      function loop() {
+        update();
+        draw();
+        // ریفرش متریال روی plane
+        const mesh = document.querySelector("#gamePlane").getObject3D("mesh");
+        if (mesh && mesh.material.map) {
+          mesh.material.map.needsUpdate = true;
+        }
+        requestAnimationFrame(loop);
+      }
+
+      // کنترل کلید
+      const keys = { left: false, right: false };
+      document.addEventListener("keydown", (e)=>{
+        if (e.key === "ArrowLeft") keys.left = true;
+        if (e.key === "ArrowRight") keys.right = true;
+      });
+      document.addEventListener("keyup", (e)=>{
+        if (e.key === "ArrowLeft") keys.left = false;
+        if (e.key === "ArrowRight") keys.right = false;
+      });
+
+      function movePad() {
+        if (keys.left) pad.x -= pad.speed;
+        if (keys.right) pad.x += pad.speed;
+        if (pad.x < 0) pad.x = 0;
+        if (pad.x + pad.w > canvas.width) pad.x = canvas.width - pad.w;
+      }
+
+      function gameLoop() {
+        movePad();
+        loop();
+      }
+
+      // ست کردن canvas به عنوان تکسچر plane
+      const plane = document.querySelector("#gamePlane");
+      plane.addEventListener("loaded", () => {
+        const mesh = plane.getObject3D("mesh");
+        if (mesh) {
+          const texture = new THREE.CanvasTexture(canvas);
+          mesh.material.map = texture;
+          mesh.material.needsUpdate = true;
+        }
+        gameLoop();
+      });
+    </script>
+  </body>
+</html>
